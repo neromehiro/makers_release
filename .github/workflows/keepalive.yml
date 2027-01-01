@@ -1,0 +1,34 @@
+name: Keep Makers schedule active
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 3 * * 2' # 火曜 12:41 JST
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Record activity after 40 days without a commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          head=$(gh api "$api/commits/main")
+          last=$(date -d "$(jq -r '.commit.committer.date' <<< "$head")" +%s)
+          days=$(( ($(date +%s) - last) / 86400 ))
+          echo "Days since last commit: $days"
+          if (( days < 40 )); then exit 0; fi
+
+          # Keep the tree unchanged. A concurrent push must win.
+          parent=$(jq -r .sha <<< "$head")
+          tree=$(jq -r .commit.tree.sha <<< "$head")
+          sha=$(gh api "$api/git/commits" -f tree="$tree" -f "parents[]=$parent" \
+            -f message="Keep hourly Makers schedule active [skip ci]" --jq .sha)
+          gh api --method PATCH "$api/git/refs/heads/main" -f sha="$sha" -F force=false --silent
