@@ -1,13 +1,19 @@
 name: Ping API every hour
 
 on:
+  workflow_dispatch:
   schedule:
-    - cron: "0 * * * *"  # 毎時0分
+    - cron: "23 * * * *"  # 毎時23分
+
+permissions: {}
 
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Call your endpoint
+      - name: Call Makers release endpoint
         run: |
-          curl -X GET "https://makers-release.vercel.app/b_send_slack"
+          curl --fail --silent --show-error --max-time 240 \
+            --output /dev/null --write-out 'HTTP %{http_code}\n' \
+            https://makers-release.vercel.app/b_send_slack
